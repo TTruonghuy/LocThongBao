@@ -93,10 +93,12 @@ class NotiListenerService : NotificationListenerService() {
         val n = sbn.notification
         val extras = n.extras
         val subst = extras.getCharSequence("android.substName")?.toString()
+        val isAd = isBlockedAdOrMsaPackage(sbn.packageName)
         return NotificationEntity(
             notificationKey = sbn.key,
             packageName = sbn.packageName,
-            appName = subst ?: resolveAppName(sbn.packageName),
+            appName = if (isAd) "Quảng cáo hệ thống (${sbn.packageName})"
+            else subst ?: resolveAppName(sbn.packageName),
             title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
             text = (extras.getCharSequence(Notification.EXTRA_TEXT)
                 ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty(),
@@ -173,14 +175,18 @@ class NotiListenerService : NotificationListenerService() {
 
         try {
             if (isBlockedAdOrMsaPackage(sbn.packageName)) {
-                scope.launch {
-                    val (status, detail) = tryRemove(sbn)
-                    val trace = "${sbn.packageName} (MSA): $status ($detail)"
-                    _lastCancelTrace.value = trace
-                    lastAdResult = trace
-                    delay(300)
-                    cleanupOrphanSummaries(sbn.packageName)
+                val entity = buildEntity(sbn)
+                if (entity.title.isBlank() && entity.text.isBlank()) {
+                    // vỏ rỗng: chỉ gỡ, không lưu
+                    scope.launch {
+                        tryRemove(sbn)
+                        delay(300)
+                        cleanupOrphanSummaries(sbn.packageName)
+                    }
+                    return
                 }
+                val forApp = sbn.notification.extras.getCharSequence("android.substName")?.toString()
+                processSpam(sbn, entity, "Quảng cáo hệ thống" + (forApp?.let { " (cho $it)" } ?: ""))
                 return
             }
 

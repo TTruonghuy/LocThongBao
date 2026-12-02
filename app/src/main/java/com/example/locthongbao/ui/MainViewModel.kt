@@ -1,21 +1,30 @@
 package com.example.locthongbao.ui
 
 import android.app.Application
+import android.content.Context
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.locthongbao.data.local.AppDatabase
 import com.example.locthongbao.data.local.NotificationEntity
+import com.example.locthongbao.ui.screens.applist.AppNotificationConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.example.locthongbao.data.local.NotificationDao
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dao = AppDatabase.getDatabase(application).notificationDao()
+    private val appConfigPrefs = application.getSharedPreferences(
+        "app_notification_configs",
+        Context.MODE_PRIVATE
+    )
 
     val notifications: StateFlow<List<NotificationEntity>?> = dao.getAllNotifications()
         .stateIn(
@@ -41,6 +50,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = null
         )
+
+    val notificationCounts: StateFlow<Map<String, Int>> =
+        dao.observeNotificationCounts()
+            .map { list ->
+                list.associate {
+                    it.packageName to it.total
+                }
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyMap()
+            )
+
+
+    val knownPackages: StateFlow<Set<String>> =
+        notificationCounts
+            .map { it.keys }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptySet()
+            )
+
 
     init {
         viewModelScope.launch(Dispatchers.IO) {

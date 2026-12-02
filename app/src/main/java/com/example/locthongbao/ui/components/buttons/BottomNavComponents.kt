@@ -20,11 +20,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.locthongbao.R
 import com.example.locthongbao.ui.screens.applist.AppListScreen
 import com.example.locthongbao.ui.screens.blocknotifications.BlockedNotificationsScreen
 import com.example.locthongbao.ui.screens.notifications.MainDashboardScreen
 import com.example.locthongbao.ui.screens.settings.SettingsScreen
+import com.example.locthongbao.ui.MainViewModel
 
 enum class BottomTab(val title: String) {
     NOTIFICATION("Thông báo"),
@@ -103,7 +105,9 @@ fun AnimatedBottomNavItem(
 @Composable
 fun MainAppContainer() {
     var currentTab by remember { mutableStateOf(BottomTab.NOTIFICATION) }
-
+    val viewModel: MainViewModel = viewModel()
+    val knownPackages by viewModel.knownPackages.collectAsState()
+    val notificationCounts by viewModel.notificationCounts.collectAsState()
     Scaffold(
         bottomBar = {
             Surface(
@@ -165,7 +169,10 @@ fun MainAppContainer() {
             when (currentTab) {
                 BottomTab.NOTIFICATION -> MainDashboardScreen()
                 BottomTab.BLOCK_NOTIFICATION -> BlockedNotificationsScreen()
-                BottomTab.APP_LIST -> AppListScreen()
+                BottomTab.APP_LIST -> AppListScreen(
+                    knownPackages = knownPackages,
+                    notificationCounts = notificationCounts
+                )
                 BottomTab.SETTINGS -> SettingsScreen()
             }
         }

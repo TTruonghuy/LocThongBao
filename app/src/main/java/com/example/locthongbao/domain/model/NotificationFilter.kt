@@ -113,6 +113,33 @@ object NotificationFilter {
         else -> null
     }
 
+    // Mẫu giá và sale (so khớp trên chữ thường, giữ dấu), kèm trọng số
+    private val PATTERNS = listOf(
+        Regex("[-–]\\s?\\d{1,2}\\s?%") to 3,                                   // "-50%"
+        Regex("giảm\\s+(đến\\s+|tới\\s+)?\\d+") to 3,                          // "giảm 50", "giảm đến 60K"
+        Regex("#\\d{1,2}\\.\\d{1,2}") to 3,                                    // "#1.12"
+        Regex("(?<![\\d.])(1\\.1|2\\.2|3\\.3|4\\.4|5\\.5|6\\.6|7\\.7|8\\.8|9\\.9|10\\.10|11\\.11|12\\.12)(?![\\d.])") to 3,
+        Regex("\\d+\\s?(triệu|tr)(?![\\p{L}\\p{N}])") to 2                     // "2 triệu"
+    )
+
+    // Emoji (không tính ký hiệu độ ° để khỏi nhầm thời tiết)
+    private val EMOJI = Regex("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2B50}\\x{2B55}]")
+
+    private fun styleSignals(item: NotificationEntity): Pair<Int, String> {
+        var score = 0
+        val tags = mutableListOf<String>()
+        val emojis = EMOJI.findAll("${item.title} ${item.text}").count()
+        when {
+            emojis >= 3 -> { score += 2; tags += "emoji×$emojis" }
+            emojis >= 2 -> { score += 1; tags += "emoji×$emojis" }
+        }
+        val letters = item.title.filter { it.isLetter() }
+        if (letters.length >= 10 && letters.count { it.isUpperCase() } >= letters.length * 0.7) {
+            score += 1; tags += "tiêu đề IN HOA"
+        }
+        return score to tags.joinToString("+")
+    }
+
     fun evaluate(context: Context, item: NotificationEntity): FilterResult {
         return try {
             if (item.isManualOverride) {
@@ -150,9 +177,14 @@ object NotificationFilter {
 
             // 4) CHẤM ĐIỂM: từ yếu cộng, từ an toàn mềm trừ 1 mỗi từ
             val softHits = r.soft.filter { it.matches(canon, loose) }.distinctBy { it.raw }
-            val score = hits.sumOf { it.weight } - softHits.size
+            val patternHits = PATTERNS.filter { (re, _) -> re.containsMatchIn(canon) }
+            val (styleScore, styleTags) = styleSignals(item)
+            val score = hits.sumOf { it.weight } + patternHits.sumOf { it.second } + styleScore - softHits.size
+
             if (score >= DECISIVE) {
-                val detail = hits.joinToString("+") { "${it.raw}(${it.weight})" }
+                val detail = (hits.map { "${it.raw}(${it.weight})" } +
+                        patternHits.map { "mẫu(${it.second})" } +
+                        listOf(styleTags).filter { it.isNotEmpty() }).joinToString("+")
                 return FilterResult(FilterCategory.SPAM, "Rác: điểm $score [$detail]")
             }
 

@@ -72,6 +72,21 @@
         <item>giá|1</item>
         <item>ngay|1</item>
         <item>mua|1</item>
+        <item>sale|2</item>
+        <item>deal|2</item>
+        <item>mã xtra|3</item>
+        <item>shopeevip|3</item>
+        <item>live ngay|3</item>
+        <item>xem live|3</item>
+        <item>không thể bỏ lỡ</item>
+        <item>rục rịch|3</item>
+        <item>sắm|2</item>
+        <item>cuối năm|2</item>
+        <item>khảo sát|3</item>
+        <item>hiểu bạn hơn|3</item>
+        <item>chia sẻ cùng|2</item>
+        <item>tại đây|1</item>
+        <item>đang chờ|1</item>
     </string-array>
 
     <!-- TÀI CHÍNH &amp; VAY VỐN -->
@@ -90,6 +105,18 @@
         <item>hạn mức|2</item>
         <item>đầu tư|2</item>
         <item>lãi suất|2</item>
+        <item>hoàn thành nhiệm vụ</item>
+        <item>nhiệm vụ|2</item>
+        <item>mở khóa|2</item>
+        <item>chia thưởng|3</item>
+        <item>nhận thưởng|3</item>
+        <item>vòng quay|3</item>
+        <item>lì xì|3</item>
+        <item>bốc thăm|3</item>
+        <item>rút thăm|3</item>
+        <item>tích điểm|2</item>
+        <item>đổi điểm|2</item>
+        <item>cashback|2</item>
     </string-array>
 
     <!-- VIỄN THÔNG -->

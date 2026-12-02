@@ -7,6 +7,10 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+data class PackageNotiCount(
+    val packageName: String,
+    val total: Int
+)
 @Dao
 interface NotificationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -21,18 +25,7 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications WHERE notificationKey = :key ORDER BY postTime DESC LIMIT 1")
     suspend fun latestByKey(key: String): NotificationEntity?
 
-    @Query( """
-        DELETE FROM notifications
-        WHERE packageName IN (
-        'com.android.updater', 
-        'com.xiaomi.discover', 
-        'com.miui.systemAdSolution', 
-        'com.android.providers.downloads'
-        )
-        OR (
-        title = '' AND text = ''
-        )
-    """)
+    @Query( " DELETE FROM notifications WHERE title = '' AND text = '' ")
     suspend fun cleanSystemGarbage()
 
     @Update
@@ -73,4 +66,10 @@ interface NotificationDao {
         reason: String
     )
 
+    @Query("""
+    SELECT packageName, COUNT(*) AS total
+    FROM notifications
+    GROUP BY packageName
+""")
+    fun observeNotificationCounts(): Flow<List<PackageNotiCount>>
 }
