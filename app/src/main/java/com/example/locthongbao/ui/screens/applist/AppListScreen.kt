@@ -211,7 +211,7 @@ fun AppListScreen(
                     ) {
                         if (trimmedQuery.isNotEmpty()) {
                             Text(
-                                text = "Tìm kiếm : $trimmedQuery",
+                                text = "Tìm : $trimmedQuery",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(bottom = 6.dp)
