@@ -9,6 +9,7 @@ import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import com.example.locthongbao.data.local.AppConfigEntity
 import com.example.locthongbao.data.local.AppDatabase
 import com.example.locthongbao.data.local.NotificationEntity
 import com.example.locthongbao.domain.model.FilterCategory
@@ -173,69 +174,104 @@ class NotiListenerService : NotificationListenerService() {
         super.onNotificationPosted(sbn)
         if (sbn == null || sbn.packageName == packageName) return
 
-        try {
-            if (isBlockedAdOrMsaPackage(sbn.packageName)) {
-                val entity = buildEntity(sbn)
-                if (entity.title.isBlank() && entity.text.isBlank()) {
-                    // vỏ rỗng: chỉ gỡ, không lưu
-                    scope.launch {
+        scope.launch {
+            try {
+                // 🛡️ 1. Quảng cáo hệ thống MSA (Luôn xử lý chặn ngầm đầu tiên)
+                if (isBlockedAdOrMsaPackage(sbn.packageName)) {
+                    val entity = buildEntity(sbn)
+                    if (entity.title.isBlank() && entity.text.isBlank()) {
                         tryRemove(sbn)
                         delay(300)
                         cleanupOrphanSummaries(sbn.packageName)
+                        return@launch
                     }
-                    return
+                    val forApp = sbn.notification.extras.getCharSequence("android.substName")?.toString()
+                    processSpam(sbn, entity, "Quảng cáo hệ thống" + (forApp?.let { " (cho $it)" } ?: ""), shouldSave = true)
+                    return@launch
                 }
-                val forApp = sbn.notification.extras.getCharSequence("android.substName")?.toString()
-                processSpam(sbn, entity, "Quảng cáo hệ thống" + (forApp?.let { " (cho $it)" } ?: ""))
-                return
-            }
 
-            val n = sbn.notification
-            val extras = n.extras
-            val maxProgress = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
-            val indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
-            if (maxProgress > 0 || indeterminate || n.category == Notification.CATEGORY_PROGRESS) return
+                // 2. Đọc cấu hình Lưu & Lọc của ứng dụng từ Room
+                val configDao = AppDatabase.getDatabase(applicationContext).appConfigDao()
+                val config = configDao.getConfig(sbn.packageName) ?: AppConfigEntity(packageName = sbn.packageName)
 
-            val entity = buildEntity(sbn)
-            val result = NotificationFilter.evaluate(applicationContext, entity)
-
-            when (result.category) {
-                FilterCategory.IGNORED -> return
-                FilterCategory.SPAM -> processSpam(sbn, entity, result.reason)
-                FilterCategory.PASSED -> scope.launch {
-                    save(entity.copy(isFiltered = false, filterReason = result.reason))
+                // Nếu TẮT CẢ 2 (Không Lưu & Không Lọc) -> Bỏ qua không làm gì
+                if (!config.saveNotification && !config.filterNotification) {
+                    return@launch
                 }
+
+                val n = sbn.notification
+                val extras = n.extras
+                val maxProgress = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+                val indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+                if (maxProgress > 0 || indeterminate || n.category == Notification.CATEGORY_PROGRESS) return@launch
+
+                val entity = buildEntity(sbn)
+
+                // 3. Xử lý LỌC THÔNG BÁO (nếu bật Filter)
+                var isSpam = false
+                var filterReason = ""
+
+                if (config.filterNotification) {
+                    val result = NotificationFilter.evaluate(applicationContext, entity)
+                    when (result.category) {
+                        FilterCategory.IGNORED -> return@launch
+                        FilterCategory.SPAM -> {
+                            isSpam = true
+                            filterReason = result.reason
+                        }
+                        FilterCategory.PASSED -> {
+                            isSpam = false
+                            filterReason = result.reason
+                        }
+                    }
+                } else {
+                    filterReason = "Tắt lọc theo cài đặt app"
+                }
+
+                // 4. Nếu là SPAM -> Xử lý gỡ khỏi khay hệ thống (và chỉ lưu DB nếu bật Save)
+                if (isSpam) {
+                    processSpam(sbn, entity, filterReason, shouldSave = config.saveNotification)
+                } else if (config.saveNotification) {
+                    // Nếu là thông báo BÌNH THƯỜNG -> Chỉ lưu vào DB nếu bật Save
+                    save(entity.copy(isFiltered = false, filterReason = filterReason))
+                }
+
+            } catch (e: Exception) {
+                report("posted", e)
             }
-        } catch (e: Exception) {
-            report("posted", e)
         }
     }
 
     private fun processSpam(
         sbn: StatusBarNotification,
         entity: NotificationEntity,
-        why: String
+        why: String,
+        shouldSave: Boolean = true
     ) {
         scope.launch {
-            save(entity.copy(isFiltered = true, filterReason = "PENDING|$why"))
+            if (shouldSave) {
+                save(entity.copy(isFiltered = true, filterReason = "PENDING|$why"))
+            }
 
             val (status, detail) = if (DELETE_SPAM) tryRemove(sbn) else "OFF" to ""
             val trace = "${sbn.packageName}: $status ($detail)"
             _lastCancelTrace.value = trace
             lastAdResult = trace
 
-            val finalReason = when (status) {
-                "NOT_CLEARABLE" -> "$why - không thể bỏ qua do: không clearable"
-                "CANCEL_IGNORED" -> "$why - không thể bỏ qua do: hệ thống/ROM bỏ qua lệnh gỡ"
-                "REPOSTED" -> "$why - không thể bỏ qua do: thông báo bị đẩy lại ngay"
-                else -> "$status|$why"
-            }
+            if (shouldSave) {
+                val finalReason = when (status) {
+                    "NOT_CLEARABLE" -> "$why - không thể bỏ qua do: không clearable"
+                    "CANCEL_IGNORED" -> "$why - không thể bỏ qua do: hệ thống/ROM bỏ qua lệnh gỡ"
+                    "REPOSTED" -> "$why - không thể bỏ qua do: thông báo bị đẩy lại ngay"
+                    else -> "$status|$why"
+                }
 
-            try {
-                AppDatabase.getDatabase(applicationContext).notificationDao()
-                    .setReason(entity.notificationKey, entity.postTime, finalReason)
-            } catch (e: Exception) {
-                report("setReason", e)
+                try {
+                    AppDatabase.getDatabase(applicationContext).notificationDao()
+                        .setReason(entity.notificationKey, entity.postTime, finalReason)
+                } catch (e: Exception) {
+                    report("setReason", e)
+                }
             }
 
             delay(300)

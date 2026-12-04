@@ -65,8 +65,7 @@ fun AppListScreen(
         isLoading = true
         apps = loadNotificationCapableApps(
             context = context,
-            knownPackagesFromDb = knownPackages,
-            notificationCounts = notificationCounts
+            knownPackagesFromDb = knownPackages
         )
         isLoading = false
     }
@@ -82,13 +81,22 @@ fun AppListScreen(
         }
     }
 
+    // 2. Sắp xếp danh sách app tức thì trong RAM khi số lượng thông báo thay đổi (0ms, không reload)
+    val sortedApps = remember(apps, notificationCounts) {
+        apps.sortedWith(
+            compareByDescending<InstalledAppInfo> { notificationCounts[it.packageName] ?: 0 }
+                .thenBy { it.appName.lowercase() }
+        )
+    }
+
+// 3. Kết hợp với ô tìm kiếm
     val trimmedQuery = searchQuery.trim()
-    val filteredApps = remember(apps, trimmedQuery) {
+    val filteredApps = remember(sortedApps, trimmedQuery) {
         if (trimmedQuery.isEmpty()) {
-            apps
+            sortedApps
         } else {
             val q = trimmedQuery.lowercase()
-            apps.filter { it.appName.lowercase().contains(q) }
+            sortedApps.filter { it.appName.lowercase().contains(q) }
         }
     }
 
@@ -137,7 +145,7 @@ fun AppListScreen(
                         )
                     }
                 },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(16.dp),
                 textStyle = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -424,8 +432,7 @@ private fun AndroidStyleAppRow(
         ) {
             SystemLikeSwitch(
                 checked = filterEnabled,
-                onCheckedChange = onFilterChange,
-                enabled = saveEnabled
+                onCheckedChange = onFilterChange
             )
         }
     }
@@ -454,13 +461,31 @@ private fun SystemLikeSwitch(
 
 private suspend fun loadNotificationCapableApps(
     context: Context,
-    knownPackagesFromDb: Set<String>,
-    notificationCounts: Map<String, Int>
+    knownPackagesFromDb: Set<String>
 ): List<InstalledAppInfo> = withContext(Dispatchers.IO) {
     val pm = context.packageManager
     val myPackage = context.packageName
-    val candidates = linkedMapOf<String, InstalledAppInfo>()
 
+    // 1. Truy vấn quyền của TẤT CẢ package trong 1 nốt nhạc (1 cuộc gọi duy nhất thay vì lặp qua 150+ app)
+    val allPackages = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+        }
+    }.getOrDefault(emptyList())
+
+    val pkgPermMap = allPackages.associate { pkgInfo ->
+        val perms = pkgInfo.requestedPermissions.orEmpty()
+        val hasPost = perms.contains(Manifest.permission.POST_NOTIFICATIONS)
+        val granted = if (!hasPost) true else {
+            pm.checkPermission(Manifest.permission.POST_NOTIFICATIONS, pkgInfo.packageName) == PackageManager.PERMISSION_GRANTED
+        }
+        pkgInfo.packageName to granted
+    }
+
+    // 2. Lấy danh sách các app có biểu tượng Launcher
     val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
         addCategory(Intent.CATEGORY_LAUNCHER)
     }
@@ -472,13 +497,18 @@ private suspend fun loadNotificationCapableApps(
         pm.queryIntentActivities(mainIntent, 0)
     }
 
+    val candidates = linkedMapOf<String, InstalledAppInfo>()
+
     for (info in resolveInfos) {
         val pkg = info.activityInfo?.packageName ?: continue
         if (pkg == myPackage || candidates.containsKey(pkg)) continue
-        val label = info.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
-        candidates[pkg] = InstalledAppInfo(packageName = pkg, appName = label)
+        if (pkgPermMap[pkg] != false) {
+            val label = info.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
+            candidates[pkg] = InstalledAppInfo(packageName = pkg, appName = label)
+        }
     }
 
+    // 3. Thêm các app đã từng gửi thông báo có trong DB
     for (pkg in knownPackagesFromDb) {
         if (pkg == myPackage || candidates.containsKey(pkg)) continue
         runCatching {
@@ -493,18 +523,8 @@ private suspend fun loadNotificationCapableApps(
         }
     }
 
-    val filtered = candidates.values.filter { app ->
-        if (app.packageName in knownPackagesFromDb) return@filter true
-        hasNotificationCapability(pm, app.packageName)
-    }
-
-    // Ưu tiên app có nhiều thông báo lên trên, sau đó sắp xếp theo tên A-Z
-    filtered.sortedWith(
-        compareByDescending<InstalledAppInfo> { notificationCounts[it.packageName] ?: 0 }
-            .thenBy { it.appName.lowercase() }
-    )
+    candidates.values.toList()
 }
-
 private fun hasNotificationCapability(pm: PackageManager, packageName: String): Boolean {
     return runCatching {
         val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

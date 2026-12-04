@@ -108,6 +108,7 @@ fun MainAppContainer() {
     val viewModel: MainViewModel = viewModel()
     val knownPackages by viewModel.knownPackages.collectAsState()
     val notificationCounts by viewModel.notificationCounts.collectAsState()
+    val appConfigs by viewModel.appConfigs.collectAsState()
     Scaffold(
         bottomBar = {
             Surface(
@@ -171,7 +172,14 @@ fun MainAppContainer() {
                 BottomTab.BLOCK_NOTIFICATION -> BlockedNotificationsScreen()
                 BottomTab.APP_LIST -> AppListScreen(
                     knownPackages = knownPackages,
-                    notificationCounts = notificationCounts
+                    notificationCounts = notificationCounts,
+                    appConfigs = appConfigs,
+                    onToggleSave = { pkg, enabled ->
+                        viewModel.toggleSaveNotification(pkg, enabled)
+                    },
+                    onToggleFilter = { pkg, enabled ->
+                        viewModel.toggleFilterNotification(pkg, enabled)
+                    }
                 )
                 BottomTab.SETTINGS -> SettingsScreen()
             }

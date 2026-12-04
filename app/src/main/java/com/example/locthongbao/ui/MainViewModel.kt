@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.locthongbao.data.local.AppConfigEntity
 import com.example.locthongbao.data.local.AppDatabase
 import com.example.locthongbao.data.local.NotificationEntity
 import com.example.locthongbao.ui.screens.applist.AppNotificationConfig
@@ -21,10 +22,45 @@ import kotlinx.coroutines.launch
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dao = AppDatabase.getDatabase(application).notificationDao()
+    private val appConfigDao = AppDatabase.getDatabase(application).appConfigDao()
+
     private val appConfigPrefs = application.getSharedPreferences(
         "app_notification_configs",
         Context.MODE_PRIVATE
     )
+
+    // 1. Quản lý StateFlow cấu hình app
+    val appConfigs: StateFlow<Map<String, AppNotificationConfig>> =
+        appConfigDao.observeAllConfigs()
+            .map { list ->
+                list.associate { entity ->
+                    entity.packageName to AppNotificationConfig(
+                        saveNotification = entity.saveNotification,
+                        filterNotification = entity.filterNotification
+                    )
+                }
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyMap()
+            )
+
+    // 2. Hàm bật/tắt LƯU thông báo
+    fun toggleSaveNotification(packageName: String, enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val current = appConfigDao.getConfig(packageName) ?: AppConfigEntity(packageName = packageName)
+            appConfigDao.upsertConfig(current.copy(saveNotification = enabled))
+        }
+    }
+
+    // 3. Hàm bật/tắt LỌC thông báo
+    fun toggleFilterNotification(packageName: String, enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val current = appConfigDao.getConfig(packageName) ?: AppConfigEntity(packageName = packageName)
+            appConfigDao.upsertConfig(current.copy(filterNotification = enabled))
+        }
+    }
 
     val notifications: StateFlow<List<NotificationEntity>?> = dao.getAllNotifications()
         .stateIn(
