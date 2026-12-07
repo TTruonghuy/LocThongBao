@@ -10,6 +10,6 @@ import androidx.compose.ui.Modifier
 @Composable
 fun SettingsScreen() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Màn hình Cài đặt")
+        Text("Cập nhật trong thời gian tới")
     }
 }

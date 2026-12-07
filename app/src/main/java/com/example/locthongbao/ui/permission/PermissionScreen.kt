@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
 fun PermissionScreen(
     isServiceRunning: Boolean = true,
     listenerComponentName: ComponentName? = null,
-    onPermissionGranted: () -> Unit
+   // onPermissionGranted: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -206,17 +206,6 @@ fun PermissionScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(text = "2. Bật Không hạn chế pin")
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
-        if (isAllReady) {
-            Button(
-                onClick = onPermissionGranted,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text(text = "Hoàn tất & Bắt đầu sử dụng")
             }
         }
     }

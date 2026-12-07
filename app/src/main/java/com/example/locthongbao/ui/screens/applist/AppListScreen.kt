@@ -326,12 +326,12 @@ fun AppListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Tìm kiếm",
-                        tint = Color.Black,
-                        modifier = Modifier.size(18.dp)
-                    )
+//                    Icon(
+//                        imageVector = Icons.Rounded.Search,
+//                        contentDescription = "Tìm kiếm",
+//                        tint = Color.Black,
+//                        modifier = Modifier.size(18.dp)
+//                    )
                     Text(
                         text = "Tìm kiếm",
                         color = Color.Black,
@@ -455,7 +455,7 @@ private fun SystemLikeSwitch(
                 modifier = Modifier.size(SwitchDefaults.IconSize)
             )
         },
-        modifier = Modifier.scale(0.75f)
+        modifier = Modifier.scale(0.65f)
     )
 }
 

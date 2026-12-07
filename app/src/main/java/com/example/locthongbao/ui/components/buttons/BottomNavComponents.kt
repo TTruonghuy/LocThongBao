@@ -30,7 +30,7 @@ import com.example.locthongbao.ui.MainViewModel
 
 enum class BottomTab(val title: String) {
     NOTIFICATION("Thông báo"),
-    BLOCK_NOTIFICATION("Đã chặn"),
+    BLOCK_NOTIFICATION("Đã lọc"),
     APP_LIST("Ứng dụng"),
     SETTINGS("Cài đặt")
 }
@@ -48,7 +48,7 @@ fun AnimatedBottomNavItem(
 
 ) {
     val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.2f else 1.0f,
+        targetValue = if (isSelected) 1.3f else 1.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
@@ -125,8 +125,8 @@ fun MainAppContainer() {
                 ) {
                     AnimatedBottomNavItem(
                     label = BottomTab.APP_LIST.title,
-                    selectedIconRes = R.drawable.ic_applist,
-                    unselectedIconRes = R.drawable.ic_applist,
+                    selectedIconRes = R.drawable.ic_app_list,
+                    unselectedIconRes = R.drawable.ic_app_list,
                     isSelected = currentTab == BottomTab.APP_LIST,
                     onClick = { currentTab = BottomTab.APP_LIST },
                     modifier = Modifier.weight(1f)
@@ -141,11 +141,11 @@ fun MainAppContainer() {
                     )
                     AnimatedBottomNavItem(
                         label = BottomTab.BLOCK_NOTIFICATION.title,
-                        selectedIconRes = R.drawable.ic_blockednotifications_list,
-                        unselectedIconRes = R.drawable.ic_blockednotifications_list,
+                        selectedIconRes = R.drawable.ic_blocknotification_list,
+                        unselectedIconRes = R.drawable.ic_blocknotification_list,
                         isSelected = currentTab == BottomTab.BLOCK_NOTIFICATION,
                         onClick = { currentTab = BottomTab.BLOCK_NOTIFICATION },
-                        baseIconSize = 27.dp,
+                       // baseIconSize = 27.dp,
                         modifier = Modifier.weight(1f)
 
                     )
