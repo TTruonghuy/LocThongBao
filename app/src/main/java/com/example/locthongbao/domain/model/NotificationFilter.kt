@@ -3,7 +3,7 @@ package com.example.locthongbao.domain.model
 import android.app.Notification
 import android.content.Context
 import com.example.locthongbao.R
-import com.example.locthongbao.data.local.NotificationEntity
+import com.example.locthongbao.data.local.entity.NotificationEntity
 import java.text.Normalizer
 
 enum class FilterCategory { IGNORED, SPAM, PASSED }

@@ -1,6 +1,6 @@
 package com.example.locthongbao.ui.components
 
-import com.example.locthongbao.data.local.NotificationEntity
+import com.example.locthongbao.data.local.entity.NotificationEntity
 
 data class AppNotificationGroup(
     val packageName: String,

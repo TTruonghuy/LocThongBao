@@ -97,7 +97,7 @@ fun EdgeFilterDockedButton(
     modifier: Modifier = Modifier
 ) {
     EdgeDockedActionButton(
-        textColor = Color.Black,
+        textColor = MaterialTheme.colorScheme.onSurface,
         onClick = onClick,
         modifier = modifier
     ) {
@@ -107,7 +107,7 @@ fun EdgeFilterDockedButton(
         ) {
             Text(
                 text = "Lọc",
-                color = Color.Black,
+                color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -125,7 +125,7 @@ fun EdgeFilterDockedButton(
             ) {
                 Text(
                     text = activeLabel,
-                    color = Color.Black,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -190,6 +190,63 @@ fun AppViewAllButton(
             } else {
                 "Xem tất cả"
             },
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+// Trong AppButtons.kt
+
+/**
+ * Nút "Quay lại" bám mép phải — Phù hợp thao tác 1 tay góc dưới bên phải.
+ */
+@Composable
+fun EdgeBackDockedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Quay lại"
+) {
+    EdgeDockedActionButton(
+        textColor = MaterialTheme.colorScheme.primary,
+        onClick = onClick,
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+/**
+ * Nút hành động dạng bám mép phải ("Đây là rác (N)" / "Không phải rác (N)").
+ */
+@Composable
+fun EdgeActionDockedButton(
+    label: String,
+    textColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    EdgeDockedActionButton(
+        textColor = textColor,
+        onClick = onClick,
+        modifier = modifier
+    ) {
+        Text(
+            text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

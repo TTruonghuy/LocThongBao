@@ -1,15 +1,17 @@
 package com.example.locthongbao.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.example.locthongbao.data.local.NotificationEntity
+import com.example.locthongbao.data.local.entity.NotificationEntity
 import com.example.locthongbao.ui.components.buttons.SwipeActionButton
 import com.example.locthongbao.util.formatNotificationDateTime
 import com.example.locthongbao.util.getAppIcon
@@ -44,41 +46,33 @@ fun NotificationCardItem(
     onToggleSpam: (() -> Unit)? = null,
     isBlockedScreen: Boolean = false,
     isRevealed: Boolean = false,
-    onRevealChange: ((revealed: Boolean) -> Unit)? = null
+    onRevealChange: ((revealed: Boolean) -> Unit)? = null,
+    isSelected: Boolean = false,
+    isSelectionMode: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    val reason = item.filterReason ?: ""
     val isSpam = item.isFiltered
-
     val formattedTime = remember(item.postTime) {
         formatNotificationDateTime(item.postTime)
     }
 
-    val isIgnored = reason == "Chạy ngầm" ||
-            reason == "Hệ thống" ||
-            reason == "Trống" ||
-            reason == "Thông báo tổng"
-
-    val backgroundColor = when {
-        isIgnored -> Color(0xFFF8FCF9)
-        isSpam -> Color(0xFFFFFAFA)
-        else -> Color(0xFFF8FCF9)
-    }
-
-    val badgeColor = when {
-        isIgnored -> Color(0xFFFBC02D)
-        isSpam -> Color(0xFFEF5350)
-        else -> Color(0xFF66BB6A)
+    val isDark = isSystemInDarkTheme()
+    val cardBackgroundColor = if (isSpam) {
+        if (isDark) Color(0xFF201616) else Color(0xFFFAF3F3)
+    } else {
+        if (isDark) Color(0xFF151D17) else Color(0xFFF4F9F5)
     }
 
     val iconBitmap = remember(item.packageName) {
         getAppIcon(item.packageName, context.packageManager)
     }
 
-    val canSwipe = onDelete != null || onToggleSpam != null
+    val canSwipe = (onDelete != null || onToggleSpam != null) && !isSelectionMode
     val revealWidthDp = 106.dp
     val revealWidthPx = with(density) { revealWidthDp.toPx() }
     val touchSlopPx = with(density) { 14.dp.toPx() }
@@ -108,13 +102,14 @@ fun NotificationCardItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
     ) {
+        // Lớp nút ẩn bên dưới khi lướt ngang
         if (canSwipe) {
             Box(
                 contentAlignment = Alignment.CenterEnd,
                 modifier = Modifier
                     .matchParentSize()
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                    .padding(end = 6.dp)
+                    .padding(end = 6.dp, top = 4.dp, bottom = 4.dp)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -126,8 +121,8 @@ fun NotificationCardItem(
                             text = if (isBlockedScreen) "Không phải rác" else "Đây là rác",
                             textColor = if (isBlockedScreen) SwipeMarkSafeGreen else SwipeMarkSpamOrange,
                             enabled = effectiveRevealed,
-                            height = 34.dp,
-                            containerColor = Color.White,
+                            height = 30.dp,
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                             onClick = {
                                 setRevealed(false)
                                 onToggleSpam()
@@ -141,8 +136,8 @@ fun NotificationCardItem(
                             text = "Xoá",
                             textColor = SwipeDeleteRed,
                             enabled = effectiveRevealed,
-                            height = 34.dp,
-                            containerColor = Color.White,
+                            height = 30.dp,
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                             onClick = {
                                 setRevealed(false)
                                 onDelete()
@@ -154,80 +149,90 @@ fun NotificationCardItem(
             }
         }
 
-        // Phần Card chính giữ nguyên như code của bạn
-        // Lớp thẻ chính trượt ngang sang trái
+        // Thẻ thông báo chính (Xử lý Vuốt ngang + Bấm giữ + Chạm chọn)
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(x = offsetX.value.roundToInt(), y = 0) }
-                .then(
-                    if (canSwipe) {
-                        Modifier.pointerInput(item.id, effectiveRevealed) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                var totalDx = 0f
-                                var totalDy = 0f
-                                var isHorizontalSwipe = false
+                .pointerInput(item.id, isSelectionMode, canSwipe, isSelected) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val startTime = System.currentTimeMillis()
+                        var totalDx = 0f
+                        var totalDy = 0f
+                        var isHorizontalSwipe = false
+                        var isLongPressTriggered = false
 
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val elapsed = System.currentTimeMillis() - startTime
 
-                                    if (!change.pressed) {
-                                        if (isHorizontalSwipe) {
-                                            val shouldOpen = offsetX.value <= -revealWidthPx * 0.45f
-                                            setRevealed(shouldOpen)
-                                            scope.launch {
-                                                offsetX.animateTo(
-                                                    targetValue = if (shouldOpen) -revealWidthPx else 0f,
-                                                    animationSpec = tween(durationMillis = 160)
-                                                )
-                                            }
-                                        }
-                                        break
+                            // Bấm giữ > 380ms -> Kích hoạt Chọn nhiều
+                            if (!isLongPressTriggered && !isHorizontalSwipe && elapsed >= 380L && abs(totalDx) < touchSlopPx && abs(totalDy) < touchSlopPx) {
+                                isLongPressTriggered = true
+                                onLongClick?.invoke()
+                            }
+
+                            if (!change.pressed) {
+                                if (isHorizontalSwipe) {
+                                    val shouldOpen = offsetX.value <= -revealWidthPx * 0.45f
+                                    setRevealed(shouldOpen)
+                                    scope.launch {
+                                        offsetX.animateTo(
+                                            targetValue = if (shouldOpen) -revealWidthPx else 0f,
+                                            animationSpec = tween(durationMillis = 160)
+                                        )
                                     }
-
-                                    val delta = change.position - change.previousPosition
-                                    totalDx += delta.x
-                                    totalDy += delta.y
-
-                                    if (!isHorizontalSwipe) {
-                                        if (abs(totalDy) > touchSlopPx && abs(totalDy) >= abs(totalDx)) {
-                                            break
-                                        }
-                                        if (abs(totalDx) > touchSlopPx && abs(totalDx) > abs(totalDy) * 1.35f) {
-                                            isHorizontalSwipe = true
-                                        }
+                                } else if (!isLongPressTriggered && abs(totalDx) < touchSlopPx && abs(totalDy) < touchSlopPx) {
+                                    if (isSelectionMode) {
+                                        onClick?.invoke()
+                                    } else if (effectiveRevealed) {
+                                        setRevealed(false)
+                                    } else {
+                                        onClick?.invoke()
                                     }
+                                }
+                                break
+                            }
 
-                                    if (isHorizontalSwipe) {
-                                        change.consume()
-                                        val nextValue = (offsetX.value + delta.x).coerceIn(-revealWidthPx, 0f)
-                                        scope.launch {
-                                            offsetX.snapTo(nextValue)
-                                        }
-                                    }
+                            val delta = change.position - change.previousPosition
+                            totalDx += delta.x
+                            totalDy += delta.y
+
+                            if (!isHorizontalSwipe && canSwipe) {
+                                if (abs(totalDy) > touchSlopPx && abs(totalDy) >= abs(totalDx)) {
+                                    break
+                                }
+                                if (abs(totalDx) > touchSlopPx && abs(totalDx) > abs(totalDy) * 1.35f) {
+                                    isHorizontalSwipe = true
+                                }
+                            }
+
+                            if (isHorizontalSwipe) {
+                                change.consume()
+                                val nextValue = (offsetX.value + delta.x).coerceIn(-revealWidthPx, 0f)
+                                scope.launch {
+                                    offsetX.snapTo(nextValue)
                                 }
                             }
                         }
-                    } else {
-                        Modifier
                     }
-                ),
+                },
             shape = RoundedCornerShape(12.dp),
+            border = if (isSelected) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.10f))
+            },
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            colors = CardDefaults.cardColors(containerColor = backgroundColor)
+            colors = CardDefaults.cardColors(
+                containerColor = cardBackgroundColor
+            )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (effectiveRevealed) {
-                            Modifier.clickable { setRevealed(false) }
-                        } else {
-                            Modifier
-                        }
-                    )
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -243,20 +248,6 @@ fun NotificationCardItem(
                                 contentDescription = "App Icon",
                                 modifier = Modifier.size(20.dp)
                             )
-                        } else {
-                            Surface(
-                                modifier = Modifier.size(20.dp),
-                                shape = MaterialTheme.shapes.extraSmall,
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = item.appName.take(1).uppercase(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
                         }
 
                         if (item.appName.isNotBlank()) {
@@ -293,6 +284,16 @@ fun NotificationCardItem(
                         color = MaterialTheme.colorScheme.outline,
                         softWrap = false
                     )
+
+                    // Hiển thị icon Check khi thẻ được chọn
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Đã chọn",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
 
                 if (item.text.isNotBlank()) {
@@ -301,15 +302,6 @@ fun NotificationCardItem(
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-
-//                if (!item.filterReason.isNullOrBlank()) {
-//                    Text(
-//                        text = "Phân loại: ${item.filterReason}",
-//                        style = MaterialTheme.typography.labelSmall,
-//                        color = badgeColor,
-//                        fontWeight = FontWeight.SemiBold
-//                    )
-//                }
             }
         }
     }

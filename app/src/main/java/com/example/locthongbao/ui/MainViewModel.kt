@@ -2,21 +2,19 @@ package com.example.locthongbao.ui
 
 import android.app.Application
 import android.content.Context
-import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.locthongbao.data.local.AppConfigEntity
+import com.example.locthongbao.data.local.entity.AppConfigEntity
 import com.example.locthongbao.data.local.AppDatabase
-import com.example.locthongbao.data.local.NotificationEntity
+import com.example.locthongbao.data.local.entity.NotificationEntity
+import com.example.locthongbao.data.local.entity.UserRuleEntity
 import com.example.locthongbao.ui.screens.applist.AppNotificationConfig
+import com.example.locthongbao.util.NotificationMatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -28,6 +26,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         "app_notification_configs",
         Context.MODE_PRIVATE
     )
+
+    private val userRuleDao = AppDatabase.getDatabase(application).userRuleDao()
 
     // 1. Quản lý StateFlow cấu hình app
     val appConfigs: StateFlow<Map<String, AppNotificationConfig>> =
@@ -148,21 +148,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-
     fun onToggleSpamItem(item: NotificationEntity) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val nextFiltered = !item.isFiltered
             val nextReason = if (nextFiltered) {
                 "Người dùng đánh dấu: Rác"
             } else {
                 "Người dùng đánh dấu: Bình thường"
             }
-            // Gọi qua repository hoặc dao tùy cấu trúc project của bạn:
+
+            // 1. Cập nhật bản ghi thông báo hiện tại
             dao.updateManualClassification(
                 id = item.id,
                 isFiltered = nextFiltered,
                 reason = nextReason
             )
+
+            // 2. TẠO HOẶC CẬP NHẬT MẪU CÂU TỰ HỌC (GỘP MẪU THÔNG MINH)
+            val newPattern = NotificationMatcher.normalizeAndMask("${item.title} ${item.text}")
+            if (newPattern.isNotBlank()) {
+                val existingRules = userRuleDao.getRulesForPackage(item.packageName)
+                val fullText = "${item.title} ${item.text}"
+
+                // Tìm mẫu cũ có độ tương đồng >= 85%
+                val similarRule = existingRules.find { rule ->
+                    NotificationMatcher.calculateSimilarity(fullText, "${rule.rawSampleTitle} ${rule.rawSampleText}") >= 0.85f
+                }
+
+                if (similarRule != null) {
+                    // 🔄 ĐÃ CÓ MẪU TƯƠNG ĐỒNG -> GHI ĐÈ / CẬP NHẬT QUYẾT ĐỊNH MỚI NHẤT
+                    userRuleDao.insertRule(
+                        similarRule.copy(
+                            patternText = newPattern,
+                            rawSampleTitle = item.title,
+                            rawSampleText = item.text,
+                            isSpam = nextFiltered, // Cập nhật theo ý chí mới nhất của người dùng
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                } else {
+                    // ➕ MẪU MỚI HOÀN TOÀN -> THÊM MỚI
+                    userRuleDao.insertRule(
+                        UserRuleEntity(
+                            packageName = item.packageName,
+                            patternText = newPattern,
+                            rawSampleTitle = item.title,
+                            rawSampleText = item.text,
+                            isSpam = nextFiltered
+                        )
+                    )
+                }
+            }
         }
     }
 

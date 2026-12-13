@@ -1,9 +1,10 @@
-package com.example.locthongbao.data.local
+package com.example.locthongbao.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.example.locthongbao.data.local.entity.AppConfigEntity
 import kotlinx.coroutines.flow.Flow
 
 

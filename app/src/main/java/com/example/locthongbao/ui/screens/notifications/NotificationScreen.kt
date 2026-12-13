@@ -3,6 +3,7 @@ package com.example.locthongbao.ui.screens.notifications
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,6 +38,14 @@ fun MainDashboardScreen(
     viewModel: MainViewModel = viewModel(),
     modifier: Modifier = Modifier
 ) {
+    val isDark = isSystemInDarkTheme()
+
+    val notificationGroupCardColor = if (isDark) {
+        Color(0xFF151D17) // 🌿 Xanh lá - Đen siêu nhẹ (Đen xám u tối ánh 3% xanh lá)
+    } else {
+        Color(0xFFF4F9F5) // 🌿 Xanh lá - Trắng siêu nhẹ (Trắng tinh khôi ánh 2% xanh pastel)
+    }
+
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -250,13 +259,15 @@ fun MainDashboardScreen(
                                 items = displayedGroups,
                                 key = { group -> group.packageName }
                             ) { group ->
+                                val isHighlighted = selectedPackageFilter != null && group.packageName == selectedPackageFilter
                                 SwipeableGroupCard(
                                     group = group,
+                                    isHighlighted = isHighlighted,
                                     isRevealed = revealedPackageName == group.packageName,
                                     onRevealChange = { pkg, revealed ->
                                         revealedPackageName = if (revealed) pkg else null
                                     },
-                                    containerColor = Color(0xFFF8FCF9),
+                                    containerColor = MaterialTheme.colorScheme.surface,
                                     onViewAll = { selectedGroup ->
                                         revealedPackageName = null
                                         detailGroup = selectedGroup
@@ -282,7 +293,7 @@ fun MainDashboardScreen(
                         .padding(bottom = 12.dp)
                 ) {
                     EdgeDockedActionButton(
-                        textColor = Color.Black,
+                        textColor = MaterialTheme.colorScheme.primary,
                         onClick = { showFilterDialog = true }
                     ) {
                         Row(
@@ -291,7 +302,7 @@ fun MainDashboardScreen(
                         ) {
                             Text(
                                 text = "Lọc",
-                                color = Color.Black,
+                               // color = MaterialTheme.colorScheme.surfaceContainer,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -303,14 +314,14 @@ fun MainDashboardScreen(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .background(
-                                        color = SharedBadgeGray,
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
                                         shape = RoundedCornerShape(6.dp)
                                     )
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = activeFilterLabel,
-                                    color = Color.Black,
+                                    //color = Color.Black,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,

@@ -9,9 +9,9 @@ import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
-import com.example.locthongbao.data.local.AppConfigEntity
+import com.example.locthongbao.data.local.entity.AppConfigEntity
 import com.example.locthongbao.data.local.AppDatabase
-import com.example.locthongbao.data.local.NotificationEntity
+import com.example.locthongbao.data.local.entity.NotificationEntity
 import com.example.locthongbao.domain.model.FilterCategory
 import com.example.locthongbao.domain.model.NotificationFilter
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
+import com.example.locthongbao.data.local.entity.UserRuleEntity
+import com.example.locthongbao.util.NotificationMatcher
 
 class NotiListenerService : NotificationListenerService() {
 
@@ -212,18 +214,49 @@ class NotiListenerService : NotificationListenerService() {
                 var filterReason = ""
 
                 if (config.filterNotification) {
-                    val result = NotificationFilter.evaluate(applicationContext, entity)
-                    when (result.category) {
-                        FilterCategory.IGNORED -> return@launch
-                        FilterCategory.SPAM -> {
-                            isSpam = true
-                            filterReason = result.reason
-                        }
-                        FilterCategory.PASSED -> {
-                            isSpam = false
-                            filterReason = result.reason
+                    // 🌟 UƯ TIÊN SỐ 1: KIỂM TRA MẪU CÂU TỰ HỌC TỪ NGƯỜI DÙNG TRƯỚC
+                    val userRuleDao = AppDatabase.getDatabase(applicationContext).userRuleDao()
+                    val userRules = userRuleDao.getRulesForPackage(sbn.packageName)
+                    val fullText = "${entity.title} ${entity.text}"
+
+                    var bestRule: UserRuleEntity? = null
+                    var maxSim = 0.70f // Tỷ lệ khớp tối thiểu 70%
+
+                    // Tìm mẫu câu trùng khớp nhất
+                    for (rule in userRules) {
+                        val sampleText = "${rule.rawSampleTitle} ${rule.rawSampleText}"
+                        val sim = NotificationMatcher.calculateSimilarity(fullText, sampleText)
+                        if (sim >= maxSim) {
+                            maxSim = sim
+                            bestRule = rule
                         }
                     }
+
+                    if (bestRule != null) {
+                        // 🟢 KHỚP MẪU TỰ HỌC (Tỷ lệ >= 70%) -> Áp dụng ngay!
+                        val percent = (maxSim * 100).toInt()
+                        isSpam = bestRule.isSpam
+                        filterReason = if (bestRule.isSpam) {
+                            "Khớp $percent% mẫu rác bạn đã đánh dấu"
+                        } else {
+                            "Khớp $percent% mẫu an toàn bạn đã đánh dấu"
+                        }
+                    } else {
+                        // 🔵 KHÔNG KHỚP MẪU TỰ HỌC -> Chạy bộ lọc tự động mặc định của hệ thống
+                        val result = NotificationFilter.evaluate(applicationContext, entity)
+                        when (result.category) {
+                            FilterCategory.IGNORED -> return@launch
+                            FilterCategory.SPAM -> {
+                                isSpam = true
+                                filterReason = result.reason
+                            }
+                            FilterCategory.PASSED -> {
+                                isSpam = false
+                                filterReason = result.reason
+                            }
+                        }
+                    }
+
                 } else {
                     filterReason = "Tắt lọc theo cài đặt app"
                 }

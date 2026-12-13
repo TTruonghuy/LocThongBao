@@ -1,40 +1,28 @@
 package com.example.locthongbao.ui.components
 
-import android.R
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
-
-import com.example.locthongbao.data.local.NotificationEntity
+import com.example.locthongbao.data.local.entity.NotificationEntity
+import com.example.locthongbao.ui.components.buttons.EdgeActionDockedButton
+import com.example.locthongbao.ui.components.buttons.EdgeBackDockedButton
 import com.example.locthongbao.ui.components.buttons.EdgeDeleteDockedButton
+import com.example.locthongbao.util.getAppIcon
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,9 +38,20 @@ fun NotificationListScreen(
     onToggleSpamItem: ((NotificationEntity) -> Unit)? = null,
     isBlockedScreen: Boolean = false
 ) {
+    val context = LocalContext.current
     var showConfirmDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var revealedItemId by remember { mutableStateOf<Long?>(null) }
+
+    // Tập hợp ID các thông báo đang được chọn
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val isSelectionMode = selectedIds.isNotEmpty()
+
+    val firstItem = notifications.firstOrNull()
+    val appNameText = title?.substringBefore(" (") ?: firstItem?.appName ?: "Thông báo"
+    val iconBitmap = remember(firstItem?.packageName) {
+        firstItem?.packageName?.let { getAppIcon(it, context.packageManager) }
+    }
 
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress && revealedItemId != null) {
@@ -84,19 +83,80 @@ fun NotificationListScreen(
     }
 
     Column(
-        modifier = modifier.fillMaxSize(),
-
-
+        modifier = modifier.fillMaxSize()
     ) {
-        if (title != null) {
+        if (title != null || onBack != null) {
             TopAppBar(
-                title = { Text(title) },
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Quay lại"
+                            )
+                        }
+                    }
+                },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (iconBitmap != null) {
+                            Image(
+                                bitmap = iconBitmap,
+                                contentDescription = appNameText,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+
+                        Column(
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = appNameText,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                val isDark = isSystemInDarkTheme()
+                                val badgeText = if (isBlockedScreen) "Đã lọc" else "Đã nhận"
+                                val badgeBgColor = if (isBlockedScreen) {
+                                    if (isDark) Color(0xFF381C1C) else Color(0xFFFFEBEE)
+                                } else {
+                                    if (isDark) Color(0xFF1B3320) else Color(0xFFE8F5E9)
+                                }
+                                val badgeTextColor = if (isBlockedScreen) {
+                                    if (isDark) Color(0xFFFF8A80) else Color(0xFFC62828)
+                                } else {
+                                    if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+                                }
+
+                                Surface(
+                                    color = badgeBgColor,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = badgeText,
+                                        color = badgeTextColor,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = if (isSelectionMode) "Đã chọn ${selectedIds.size}/${notifications.size}" else "${notifications.size} thông báo",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -123,7 +183,7 @@ fun NotificationListScreen(
                         start = 12.dp,
                         end = 12.dp,
                         top = 12.dp,
-                        bottom = 88.dp
+                        bottom = 120.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -131,12 +191,25 @@ fun NotificationListScreen(
                         items = notifications,
                         key = { it.id }
                     ) { item ->
+                        val isSelected = item.id in selectedIds
+
                         NotificationCardItem(
                             item = item,
                             showAppHeader = showAppHeaderOnItem,
                             isRevealed = revealedItemId == item.id,
                             onRevealChange = { revealed ->
                                 revealedItemId = if (revealed) item.id else null
+                            },
+                            isSelected = isSelected,
+                            isSelectionMode = isSelectionMode,
+                            onClick = {
+                                if (isSelectionMode) {
+                                    selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
+                                }
+                            },
+                            onLongClick = {
+                                // 🌟 Bật chế độ chọn khi bấm giữ
+                                selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
                             },
                             onDelete = onDeleteItem?.let { deleteCallback ->
                                 {
@@ -156,13 +229,76 @@ fun NotificationListScreen(
                 }
             }
 
-            if (notifications.isNotEmpty()) {
-                EdgeDeleteDockedButton(
-                    onClick = { showConfirmDialog = true },
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 12.dp)
-                )
+            // --- CỤM 3 NÚT BÁM MÉP DƯỚI BÊN PHẢI ---
+            // --- CỤM NÚT BÁM MÉP DƯỚI BÊN PHẢI (Thao tác 1 tay) ---
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 12.dp)
+            ) {
+
+
+                // 🌟 2. Nút "Chọn tất cả" / "Bỏ chọn tất cả" (Xuất hiện khi ở chế độ Chọn nhiều)
+                if (isSelectionMode) {
+                    val isAllSelected = selectedIds.size == notifications.size
+                    val selectAllLabel = if (isAllSelected) "Bỏ chọn tất cả" else "Chọn tất cả"
+
+                    EdgeActionDockedButton(
+                        label = selectAllLabel,
+                        textColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            selectedIds = if (isAllSelected) {
+                                emptySet() // Bỏ chọn toàn bộ
+                            } else {
+                                notifications.map { it.id }.toSet() // Chọn toàn bộ thông báo
+                            }
+                        }
+                    )
+                }
+
+                // 3. Nút "Đây là rác (N)" / "Không phải rác (N)" (Xuất hiện khi có ít nhất 1 thẻ được chọn)
+                if (isSelectionMode && onToggleSpamItem != null) {
+                    val spamLabel = if (isBlockedScreen) "Không phải rác (${selectedIds.size})" else "Đây là rác (${selectedIds.size})"
+                    val spamColor = if (isBlockedScreen) Color(0xFF2E7D32) else Color(0xFFE65100)
+
+                    EdgeActionDockedButton(
+                        label = spamLabel,
+                        textColor = spamColor,
+                        onClick = {
+                            val itemsToToggle = notifications.filter { it.id in selectedIds }
+                            itemsToToggle.forEach { onToggleSpamItem(it) }
+                            selectedIds = emptySet() // Reset danh sách chọn
+                        }
+                    )
+                }
+                // 1. Nút "Quay lại"
+                if (onBack != null) {
+                    EdgeBackDockedButton(onClick = onBack)
+                }
+
+                // 4. Nút Xoá năng động: "Xoá (N)" khi có chọn, hoặc "Xoá (Tổng số)" khi ở bình thường
+                if (notifications.isNotEmpty()) {
+                    val deleteLabel = if (isSelectionMode) {
+                        "Xoá (${selectedIds.size})"
+                    } else {
+                        "Xoá (${notifications.size})"
+                    }
+
+                    EdgeDeleteDockedButton(
+                        label = deleteLabel,
+                        onClick = {
+                            if (isSelectionMode) {
+                                val itemsToDelete = notifications.filter { it.id in selectedIds }
+                                itemsToDelete.forEach { onDeleteItem?.invoke(it) }
+                                selectedIds = emptySet()
+                            } else {
+                                showConfirmDialog = true // Mở dialog xác nhận xóa tất cả
+                            }
+                        }
+                    )
+                }
             }
         }
     }

@@ -1,6 +1,5 @@
 package com.example.locthongbao.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -9,7 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.example.locthongbao.data.local.NotificationEntity
+import com.example.locthongbao.data.local.entity.NotificationEntity
 import com.example.locthongbao.util.formatNotificationDateTime
 import com.example.locthongbao.util.getAppIcon
 import kotlinx.coroutines.launch
@@ -44,7 +44,18 @@ fun AppNotificationGroupCard(
     expandedLimit: Int = 5,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
+    isHighlighted: Boolean = false,
+    isSelected: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
+//    val isDark = isSystemInDarkTheme()
+//    // Màu nền cho từng dòng thông báo bên trong nhóm
+//    val rowBackgroundColor = if (item.isFiltered) {
+//        if (isDark) Color(0xFF201616) else Color(0xFFFAF3F3)
+//    } else {
+//        if (isDark) Color(0xFF151D17) else Color(0xFFF4F9F5)
+//    }
+//
     val context = LocalContext.current
     var isGroupExpanded by remember(group.packageName) { mutableStateOf(false) }
 
@@ -59,14 +70,27 @@ fun AppNotificationGroupCard(
 
     val remainingCount = (group.count - visibleItems.size).coerceAtLeast(0)
 
+    //val isHighlighted: Boolean = false
+
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(group.packageName) {
+                detectTapGestures(
+                    onLongPress = { onLongClick?.invoke() } // Kích hoạt sự kiện bấm giữ
+                )
+            },
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.10f)
-        ),
+
+        border = if (isHighlighted) {
+            // 🌟 Viền nổi bật xanh đậm khi chọn/tìm kiếm đúng app này
+            BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.primary)
+        } else {
+            // Viền mờ bình thường khi không tìm kiếm
+            BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.10f))
+        },
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Column(
@@ -193,7 +217,9 @@ fun SwipeableGroupCard(
     onToggleSpamGroup: (AppNotificationGroup) -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.surface,
     modifier: Modifier = Modifier,
-    isBlockedScreen: Boolean = false
+    isBlockedScreen: Boolean = false,
+    isHighlighted: Boolean = false,
+
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -237,26 +263,6 @@ fun SwipeableGroupCard(
                     .align(Alignment.CenterEnd)
                     .width(revealWidthDp - 10.dp)
             ) {
-                // Nút "Ghim" (tông dịu, chưa làm chức năng ghim)
-//                Box(
-//                    contentAlignment = Alignment.Center,
-//                    modifier = Modifier
-//                        .fillMaxWidth()
-//                        .height(36.dp)
-//                        .clip(RoundedCornerShape(8.dp))
-//                        .background(Color.White)
-//                        .clickable(enabled = isRevealed) {
-//                            onRevealChange(group.packageName, false)
-//                            onToggleSpamGroup(group)
-//                        }
-//                ) {
-////                    Text(
-////                        text = if (isBlockedScreen) "Không phải rác" else "Đây là rác",
-////                        color = Color.Black,
-////                        style = MaterialTheme.typography.labelMedium,
-////                        fontWeight = FontWeight.SemiBold
-////                    )
-//                }
 
                 // Nút "Xoá" (pastel đỏ nhạt dịu mắt, cao hơn nút Ghim, giữ nguyên chức năng xoá)
                 Box(
@@ -265,7 +271,7 @@ fun SwipeableGroupCard(
                         .fillMaxWidth()
                         .height(36.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
                         .clickable(enabled = isRevealed) {
                             onRevealChange(group.packageName, false)
                             onDeleteGroup(group)
@@ -273,7 +279,7 @@ fun SwipeableGroupCard(
                 ) {
                     Text(
                         text = "Xoá",
-                        color = Color(0xFFC62828),
+                        color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -338,6 +344,7 @@ fun SwipeableGroupCard(
             AppNotificationGroupCard(
                 group = group,
                 containerColor = containerColor,
+                isHighlighted = isHighlighted,
                 onCollapseRevealIfNeeded = collapseReveal,
                 onViewAll = { selectedGroup ->
                     if (isRevealed) {
@@ -357,6 +364,15 @@ private fun GroupedNotificationRow(
     onRowClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val isDark = isSystemInDarkTheme()
+    // Màu nền cho từng dòng thông báo bên trong nhóm
+    val rowBackgroundColor = if (item.isFiltered) {
+        if (isDark) Color(0xFF201616) else Color(0xFFFAF3F3)
+    } else {
+        if (isDark) Color(0xFF151D17) else Color(0xFFF4F9F5)
+    }
+
+
     var isExpanded by remember(item.id) { mutableStateOf(false) }
 
     val displayTitle = when {
@@ -383,7 +399,7 @@ private fun GroupedNotificationRow(
                 isExpanded = !isExpanded
             },
         shape = RoundedCornerShape(8.dp),
-        color = Color.White
+        color = rowBackgroundColor
     ) {
         Column(
             modifier = Modifier

@@ -1,16 +1,15 @@
 package com.example.locthongbao.ui.screens.blocknotifications
 
-import android.app.Notification
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +21,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.locthongbao.data.local.NotificationEntity
 
 import com.example.locthongbao.ui.components.buttons.EdgeDockedActionButton
 import com.example.locthongbao.ui.MainViewModel
@@ -41,6 +39,13 @@ fun BlockedNotificationsScreen(
     viewModel: MainViewModel = viewModel(),
     modifier: Modifier = Modifier
 ) {
+
+    val isDark = isSystemInDarkTheme()
+    val blockedGroupCardColor = if (isDark) {
+        Color(0xFF201616) // 🍎 Đỏ - Đen siêu nhẹ (Đen xám u tối ánh 3% đỏ đô)
+    } else {
+        Color(0xFFFAF3F3) // 🍎 Đỏ - Trắng siêu nhẹ (Trắng tinh khôi ánh 2% hồng/đỏ pastel)
+    }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -154,6 +159,7 @@ fun BlockedNotificationsScreen(
     }
 
     val activeDetailGroup = detailGroup
+
     if (activeDetailGroup != null) {
         val groupItems = remember(list, activeDetailGroup.packageName) {
             list
@@ -201,10 +207,10 @@ fun BlockedNotificationsScreen(
                     //color = Color(0xFF1B5E20)
                 )
             },
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                //containerColor = Color(0xFFF8FCF9),
-                titleContentColor = Color(0xFFF44336)
-            )
+//            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+//
+//                titleContentColor = Color(0xFFF44336)
+//            )
         )
 
         Box(
@@ -260,13 +266,15 @@ fun BlockedNotificationsScreen(
                                 items = displayedGroups,
                                 key = { group -> group.packageName }
                             ) { group ->
+                                val isHighlighted = selectedPackageFilter != null && group.packageName == selectedPackageFilter
                                 SwipeableGroupCard(
                                     group = group,
+                                    isHighlighted = isHighlighted,
                                     isRevealed = revealedPackageName == group.packageName,
                                     onRevealChange = { pkg, revealed ->
                                         revealedPackageName = if (revealed) pkg else null
                                     },
-                                    containerColor = Color(0xFFFFFAFA),
+                                    containerColor = MaterialTheme.colorScheme.surface,
                                     onViewAll = { selectedGroup ->
                                         revealedPackageName = null
                                         detailGroup = selectedGroup
@@ -293,7 +301,7 @@ fun BlockedNotificationsScreen(
                         .padding(bottom = 12.dp)
                 ) {
                     EdgeDockedActionButton(
-                        textColor = Color.Black,
+                        textColor = MaterialTheme.colorScheme.primary,
                         onClick = { showFilterDialog = true }
                     ) {
                         Row(
@@ -302,7 +310,7 @@ fun BlockedNotificationsScreen(
                         ) {
                             Text(
                                 text = "Lọc",
-                                color = Color.Black,
+                                //color = Color.Black,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -314,14 +322,14 @@ fun BlockedNotificationsScreen(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .background(
-                                        color = SharedBadgeGray,
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
                                         shape = RoundedCornerShape(6.dp)
                                     )
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = activeFilterLabel,
-                                    color = Color.Black,
+                                    //color = Color.Black,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -500,7 +508,7 @@ private fun BlockedFilterAppChipCard(
                 text = appName,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = Color.Black,
+                //color = Color.Black,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
