@@ -71,12 +71,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val hasAllPermissions = hasNotificationAccess && hasBatteryIgnore
-
+                val hasMandatoryPermission = hasNotificationAccess
                 // Tự động kích hoạt dịch vụ với thời gian CHỜ TỐI ĐA (15 giây).
                 // Nếu dịch vụ tự kết nối lại được lúc nào (0.1s, 0.5s, 2s...) thì VÀO THẲNG APP NGAY LÚC ĐÓ, không phải chờ hết 15s.
-                LaunchedEffect(hasAllPermissions, isServiceRunning) {
-                    if (hasAllPermissions) {
+                LaunchedEffect(hasMandatoryPermission, isServiceRunning) {
+                    if (hasMandatoryPermission) {
                         if (isServiceRunning) {
                             isCheckingService = false
                         } else {
@@ -84,7 +83,6 @@ class MainActivity : ComponentActivity() {
                             runCatching {
                                 NotiListenerService.reviveService(context)
                             }
-                            // Thời gian chờ TỐI ĐA 15 giây (nếu tự tỉnh lại sớm hơn thì Coroutine tự hủy ngay)
                             delay(15000L)
                             isCheckingService = false
                         }
@@ -98,7 +96,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     when {
                         // 1. Thiếu quyền cơ bản -> Hiện màn xin quyền
-                        !hasAllPermissions -> {
+                        !hasMandatoryPermission -> {
                             PermissionScreen(
                                 isServiceRunning = isServiceRunning,
                                 listenerComponentName = listenerComponentName

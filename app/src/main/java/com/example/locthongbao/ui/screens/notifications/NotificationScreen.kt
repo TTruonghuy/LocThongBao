@@ -1,5 +1,8 @@
 package com.example.locthongbao.ui.screens.notifications
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +31,7 @@ import com.example.locthongbao.ui.components.AppNotificationGroupCard
 import com.example.locthongbao.ui.components.SwipeableGroupCard
 import com.example.locthongbao.ui.components.groupByApp
 import com.example.locthongbao.util.getAppIcon
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Màu nền xám đồng bộ cho badge bộ lọc, tên app và thẻ app đang được chọn
@@ -60,6 +65,14 @@ fun MainDashboardScreen(
     val hasItems = !list.isNullOrEmpty()
 
     val baseGroups = remember(list) { list?.groupByApp().orEmpty() }
+
+    var showSwipeHint by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(10000L) // Đếm ngược đúng 4 giây
+        showSwipeHint = false // Tự động ẩn nhẹ nhàng sau 4s
+    }
+
 
     // Nếu app đang lọc không còn trong danh sách (ví dụ vừa bị xoá) thì reset về Tất cả
     LaunchedEffect(baseGroups, selectedPackageFilter) {
@@ -175,7 +188,7 @@ fun MainDashboardScreen(
             onBack = { detailGroup = null },
             showAppHeaderOnItem = false,
             onClearAll = {
-                viewModel.deleteBlockedGroup(activeDetailGroup.packageName)
+                viewModel.deleteAllowedGroup(activeDetailGroup.packageName)
                 detailGroup = null
             },
             onDeleteItem = { item ->
@@ -206,6 +219,7 @@ fun MainDashboardScreen(
             )
         )
 
+
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -223,6 +237,25 @@ fun MainDashboardScreen(
                    // color = Color(0xFF2E7D32)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+
+                AnimatedVisibility(
+                    visible = showSwipeHint && hasItems,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                    Text(
+                        text = "Trượt thẻ sang trái để thao tác",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
 
                 when {
                     list == null -> {

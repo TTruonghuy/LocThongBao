@@ -178,7 +178,11 @@ class NotiListenerService : NotificationListenerService() {
 
         scope.launch {
             try {
-                // 🛡️ 1. Quảng cáo hệ thống MSA (Luôn xử lý chặn ngầm đầu tiên)
+                // 1. Đọc cấu hình Lưu & Lọc của ứng dụng từ Room
+                val configDao = AppDatabase.getDatabase(applicationContext).appConfigDao()
+                val config = configDao.getConfig(sbn.packageName) ?: AppConfigEntity(packageName = sbn.packageName)
+
+                // 2. Quảng cáo hệ thống MSA (Luôn xử lý chặn ngầm đầu tiên)
                 if (isBlockedAdOrMsaPackage(sbn.packageName)) {
                     val entity = buildEntity(sbn)
                     if (entity.title.isBlank() && entity.text.isBlank()) {
@@ -188,13 +192,15 @@ class NotiListenerService : NotificationListenerService() {
                         return@launch
                     }
                     val forApp = sbn.notification.extras.getCharSequence("android.substName")?.toString()
-                    processSpam(sbn, entity, "Quảng cáo hệ thống" + (forApp?.let { " (cho $it)" } ?: ""), shouldSave = true)
+                    processSpam(
+                        sbn = sbn,
+                        entity = entity,
+                        "Quảng cáo hệ thống" + (forApp?.let { " (cho $it)" } ?: ""),
+                        shouldSave = config.saveNotification
+                    )
                     return@launch
                 }
 
-                // 2. Đọc cấu hình Lưu & Lọc của ứng dụng từ Room
-                val configDao = AppDatabase.getDatabase(applicationContext).appConfigDao()
-                val config = configDao.getConfig(sbn.packageName) ?: AppConfigEntity(packageName = sbn.packageName)
 
                 // Nếu TẮT CẢ 2 (Không Lưu & Không Lọc) -> Bỏ qua không làm gì
                 if (!config.saveNotification && !config.filterNotification) {
@@ -208,6 +214,33 @@ class NotiListenerService : NotificationListenerService() {
                 if (maxProgress > 0 || indeterminate || n.category == Notification.CATEGORY_PROGRESS) return@launch
 
                 val entity = buildEntity(sbn)
+
+                // -> Dừng ngay lập tức, gỡ khỏi khay ngầm và KHÔNG LƯU VÀO DB
+                if (entity.text.isBlank()) {
+                    val isProtectedCategory = entity.category in setOf(
+                        Notification.CATEGORY_CALL,
+                        Notification.CATEGORY_ALARM,
+                        Notification.CATEGORY_REMINDER,
+                        Notification.CATEGORY_EVENT,
+                        Notification.CATEGORY_NAVIGATION,
+                        Notification.CATEGORY_MESSAGE
+                    )
+                    val titleLower = entity.title.lowercase()
+                    val hasSecurityOrOtpCode = titleLower.contains("otp") ||
+                            titleLower.contains("ma xac thuc") ||
+                            titleLower.contains("chuyen tien") ||
+                            titleLower.contains("so du") ||
+                            Regex("\\b\\d{4,8}\\b").containsMatchIn(entity.title)
+
+                    // Nếu không phải cuộc gọi/OTP -> Chặn đứng và dừng tiến trình ngay tại đây
+                    if (!isProtectedCategory && !hasSecurityOrOtpCode) {
+                        tryRemove(sbn)
+                        delay(300)
+                        cleanupOrphanSummaries(sbn.packageName)
+                        return@launch // 👈 DỪNG NGAY LẬP TỨC, KHÔNG LƯU DB
+                    }
+                }
+
 
                 // 3. Xử lý LỌC THÔNG BÁO (nếu bật Filter)
                 var isSpam = false

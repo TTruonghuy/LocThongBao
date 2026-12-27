@@ -30,7 +30,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "locthongbao_db"
-                )   .fallbackToDestructiveMigration()
+                )   .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                 INSTANCE  = instance
                 instance

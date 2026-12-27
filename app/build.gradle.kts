@@ -10,21 +10,27 @@ android {
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "com.example.locthongbao"
+        applicationId = "com.truonghuy.locthongbao"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 35
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         release {
-            optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+//            optimization {
+//                enable = true
+//                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+//            }
         }
     }
     compileOptions {
@@ -39,6 +45,7 @@ android {
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.ui)
@@ -53,6 +60,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:1.8.0")
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.androidx.ui)
+    implementation(libs.ui)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -109,6 +109,11 @@ object NotificationFilter {
         i.isGroupSummary -> "Thông báo tổng"
         i.packageName in IGNORED_PACKAGES -> "Hệ thống"
         i.title.isBlank() && i.text.isBlank() -> "Trống"
+
+        i.text.isBlank() && (
+                i.title.normalizeVi().contains("chia se") ||
+                i.title.normalizeVi().contains("thong bao")
+                ) -> "Thong bao rong"
         SIZE_PROGRESS.containsMatchIn(i.text.normalizeVi()) -> "Tiến trình tải"
         else -> null
     }

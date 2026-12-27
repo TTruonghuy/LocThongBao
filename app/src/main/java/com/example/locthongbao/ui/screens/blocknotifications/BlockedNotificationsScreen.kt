@@ -1,5 +1,8 @@
 package com.example.locthongbao.ui.screens.blocknotifications
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +31,7 @@ import com.example.locthongbao.ui.components.AppNotificationGroup
 import com.example.locthongbao.ui.components.SwipeableGroupCard
 import com.example.locthongbao.ui.components.groupByApp
 import com.example.locthongbao.util.getAppIcon
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Màu nền xám đồng bộ cho badge bộ lọc, tên app và thẻ app đang được chọn
@@ -60,6 +64,13 @@ fun BlockedNotificationsScreen(
     val listState = rememberLazyListState()
 
     val baseGroups = remember(list) { list?.groupByApp().orEmpty() }
+
+    var showSwipeHint by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(10000L) // Đếm ngược đúng 4 giây
+        showSwipeHint = false // Tự động ẩn nhẹ nhàng sau 4s
+    }
 
     // Nếu app đang lọc không còn trong danh sách (ví dụ vừa bị xoá) thì reset về Tất cả
     LaunchedEffect(baseGroups, selectedPackageFilter) {
@@ -230,6 +241,24 @@ fun BlockedNotificationsScreen(
                     color = Color(0xFFF44336)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+
+                AnimatedVisibility(
+                    visible = showSwipeHint && hasItems,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Text(
+                            text = "Trượt thẻ sang trái để thao tác",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
 
                 when {
                     list == null -> {

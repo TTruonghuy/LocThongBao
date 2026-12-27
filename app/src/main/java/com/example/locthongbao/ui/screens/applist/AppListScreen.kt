@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -60,6 +62,9 @@ fun AppListScreen(
 
     var isSearchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+
+
+
 
     LaunchedEffect(knownPackages, notificationCounts) {
         isLoading = true
@@ -259,7 +264,7 @@ fun AppListScreen(
                                         text = "Tìm kiếm : $trimmedQuery",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
@@ -334,7 +339,7 @@ fun AppListScreen(
 //                    )
                     Text(
                         text = "Tìm kiếm",
-                        color = Color.Black,
+                        color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -359,6 +364,7 @@ private fun AndroidStyleAppRow(
     val iconBitmap = remember(app.packageName) {
         getAppIcon(app.packageName, context.packageManager)
     }
+
 
     Row(
         modifier = Modifier

@@ -153,6 +153,7 @@ fun NotificationCardItem(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 68.dp)
                 .offset { IntOffset(x = offsetX.value.roundToInt(), y = 0) }
                 .pointerInput(item.id, isSelectionMode, canSwipe, isSelected) {
                     awaitEachGesture {

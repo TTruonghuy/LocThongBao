@@ -70,13 +70,13 @@ fun PermissionScreen(
         hasCheckedAfterResume = true
     }
 
-    val isServiceMuted = isGranted && !isServiceRunning && hasCheckedAfterResume
+    val isServiceMuted = isGranted && !isServiceRunning
     val isAllReady = isGranted && isBatteryGranted && !isServiceMuted
 
     val headerTitle = when {
         isServiceMuted -> "Dịch vụ đang tạm ngưng"
-        !isGranted -> "Bước 1/2: Cấp quyền đọc thông báo"
-        !isBatteryGranted -> "Bước 2/2: Tắt tối ưu pin cho ứng dụng"
+        !isGranted -> " Cấp quyền đọc thông báo"
+        !isBatteryGranted -> "Bật tối ưu pin cho ứng dụng"
         else -> "Đã sẵn sàng hoạt động"
     }
 

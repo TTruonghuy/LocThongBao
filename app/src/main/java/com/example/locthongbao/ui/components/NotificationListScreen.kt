@@ -1,5 +1,8 @@
 package com.example.locthongbao.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -23,6 +26,7 @@ import com.example.locthongbao.ui.components.buttons.EdgeActionDockedButton
 import com.example.locthongbao.ui.components.buttons.EdgeBackDockedButton
 import com.example.locthongbao.ui.components.buttons.EdgeDeleteDockedButton
 import com.example.locthongbao.util.getAppIcon
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +55,13 @@ fun NotificationListScreen(
     val appNameText = title?.substringBefore(" (") ?: firstItem?.appName ?: "Thông báo"
     val iconBitmap = remember(firstItem?.packageName) {
         firstItem?.packageName?.let { getAppIcon(it, context.packageManager) }
+    }
+
+    var showSwipeHint by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(10000L) // Đếm ngược đúng 4 giây
+        showSwipeHint = false // Tự động ẩn nhẹ nhàng sau 4s
     }
 
     LaunchedEffect(listState.isScrollInProgress) {
@@ -148,7 +159,10 @@ fun NotificationListScreen(
                                         color = badgeTextColor,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(
+                                            horizontal = 6.dp,
+                                            vertical = 2.dp
+                                        )
                                     )
                                 }
                             }
@@ -162,7 +176,27 @@ fun NotificationListScreen(
                     }
                 }
             )
+
+        AnimatedVisibility(
+            visible = showSwipeHint ,//&& hasItems,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 16.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Text(
+                    text = "Ấn giữ để chọn - Trượt sang trái để thao tác",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
 
         Box(
             modifier = Modifier
